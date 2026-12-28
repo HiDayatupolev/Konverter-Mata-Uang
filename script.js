@@ -8,18 +8,27 @@ exchangeIcon = document.querySelector(".dropdown .icon"),
 apiKey = "99a0aec004527b1a155623da";
 
 function formatResult(value) {
-    if (value === 0) return '0';
-
     const absValue = Math.abs(value);
     if (absValue >= 1e15 || (absValue < 1e-10 && absValue > 0)) {
         return value.toExponential(2);
     }
 
-    const integerValue = Math.floor(value);
-    let formattedString = integerValue.toLocaleString('id-ID');
-    formattedString = formattedString.replace(".", ".");
+    // Di bawah 1 pakai angka penting supaya kurs kecil tidak tampil 0
+    const options = (absValue >= 1 || absValue === 0)
+        ? { maximumFractionDigits: 2 }
+        : { maximumSignificantDigits: 4 };
 
-    return formattedString;
+    return value.toLocaleString('id-ID', options);
+}
+
+// Menerima format Indonesia (1.000,5) maupun desimal bertitik (1.5)
+function parseAmount(text) {
+    let cleaned = text.replace(/\s/g, "");
+    if (/^[1-9]\d{0,2}(\.\d{3})+(,\d+)?$/.test(cleaned)) {
+        cleaned = cleaned.replace(/\./g, "");
+    }
+    cleaned = cleaned.replace(",", ".");
+    return /^(\d+(\.\d*)?|\.\d+)$/.test(cleaned) ? parseFloat(cleaned) : NaN;
 }
 
 for (let i = 0; i < dropDown.length; i++) {
@@ -39,23 +48,19 @@ for (let i = 0; i < dropDown.length; i++) {
 
     dropDown[i].addEventListener("change", e => {
         loadFlag(e.target);
+        getExchangeRate();
     });
 }
 
 function loadFlag(element) {
     let imgTag = element.parentElement.querySelector("img");
-    for (code in countryList) {
-        if (code == element.value) {
-            imgTag.src = (code === 'IDR') ? 
-                'https://flagsapi.com/ID/flat/64.png' : 
-                `https://flagsapi.com/${countryList[code]}/flat/64.png`;
-        }
-    }
+    imgTag.src = `https://flagsapi.com/${countryList[element.value]}/flat/64.png`;
 }
 
 window.addEventListener("load", () =>{
-    getExchangeRate();
+    loadFlag(formCurrency);
     loadFlag(toCurrency);
+    getExchangeRate();
 });
 
 getBtn.addEventListener("click", e =>{
@@ -78,28 +83,63 @@ exchangeIcon.addEventListener("click", () => {
     exchangeIcon.style.transition = "transform 0.5s ease";    
 });
 
-function getExchangeRate() {
-    let amountVal = parseFloat(amount.value);
+// Kurs disimpan sampai jadwal pembaruan API berikutnya, supaya kuota API hemat
+const rateCache = {};
+let latestRequest = 0;
 
-    if (amountVal == "" || amountVal == "0") {
+async function fetchRates(base) {
+    const cached = rateCache[base];
+    if (cached && Date.now() < cached.expiresAt) {
+        return cached.rates;
+    }
+
+    const response = await fetch(`https://v6.exchangerate-api.com/v6/${apiKey}/latest/${base}`);
+    const result = await response.json();
+    if (result.result !== "success") {
+        throw new Error(result["error-type"] || "rate unavailable");
+    }
+
+    rateCache[base] = {
+        rates: result.conversion_rates,
+        expiresAt: result.time_next_update_unix * 1000
+    };
+    return result.conversion_rates;
+}
+
+function getExchangeRate() {
+    // Hanya permintaan terakhir yang boleh mengubah tampilan
+    const requestId = ++latestRequest;
+    let amountVal = parseAmount(amount.value);
+
+    if (amount.value.trim() === "" || amountVal === 0) {
         amount.value = "1";
         amountVal = 1;
     }
 
+    if (Number.isNaN(amountVal)) {
+        exchangeRateText.innerHTML = "Jumlah tidak valid";
+        return;
+    }
+
     exchangeRateText.innerHTML = '<i class="fa-solid fa-arrows-rotate rotation"></i>';
 
-    let url = `https://v6.exchangerate-api.com/v6/${apiKey}/latest/${formCurrency.value}`;
+    const from = formCurrency.value;
+    const to = toCurrency.value;
 
-    fetch(url).then(response => response.json()).then(result => {
-        let exchangeRate = result.conversion_rates[toCurrency.value];
-        let totalExchangeRate = amountVal * exchangeRate;
+    fetchRates(from).then(rates => {
+        if (requestId !== latestRequest) return;
 
-        let formattedExchangeRate = formatResult(totalExchangeRate);
+        const exchangeRate = rates[to];
+        if (exchangeRate === undefined) {
+            throw new Error("rate unavailable");
+        }
 
-        exchangeRateText.innerHTML = `${amountVal.toLocaleString("id-ID")} ${formCurrency.value} = ${formattedExchangeRate.toLocaleString("id-ID")} ${toCurrency.value}`;
+        const amountText = amountVal.toLocaleString("id-ID", { maximumFractionDigits: 10 });
+        exchangeRateText.innerHTML = `${amountText} ${from} = ${formatResult(amountVal * exchangeRate)} ${to}`;
     })
     .catch(error => {
-        exchangeRateText.innerHTML = "Failed to get exchange rate..";
+        if (requestId !== latestRequest) return;
+        exchangeRateText.innerHTML = "Gagal mengambil kurs, coba lagi nanti";
         console.error('Error fetching exchange rate:', error);
     });
 }
