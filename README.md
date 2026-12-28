@@ -41,3 +41,4 @@ Untuk memakai API key sendiri, ganti nilai `apiKey` di `script.js`. Karena aplik
 ## Deploy
 
 Versi utama dijalankan di Hugging Face Spaces (Static): [konverter-mata/uang](https://huggingface.co/spaces/konverter-mata/uang).
+
