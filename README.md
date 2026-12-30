@@ -1,6 +1,6 @@
 # Konverter Mata Uang
 
-Aplikasi web sederhana untuk mengonversi nilai antar mata uang, dibuat dengan HTML, CSS, dan JavaScript tanpa framework.
+Web sederhana untuk mengonversi nilai antar mata uang, dibuat dengan HTML, CSS, dan JavaScript tanpa framework.
 
 **Coba langsung:** https://konverter-mata-uang.static.hf.space
 
@@ -28,17 +28,3 @@ Aplikasi web sederhana untuk mengonversi nilai antar mata uang, dibuat dengan HT
 2. Buka `index.html` di browser. Koneksi internet diperlukan untuk mengambil kurs.
 
 Untuk memakai API key sendiri, ganti nilai `apiKey` di `script.js`. Karena aplikasi ini berjalan sepenuhnya di browser, key tersebut bisa dilihat oleh siapa pun yang membuka kode sumbernya.
-
-## Struktur File
-
-| File | Isi |
-| --- | --- |
-| `index.html` | Kerangka halaman |
-| `style.css` | Tampilan |
-| `script.js` | Logika konversi dan pengambilan kurs |
-| `codes.js` | Daftar kode mata uang dan nama negara |
-
-## Deploy
-
-Versi utama dijalankan di Hugging Face Spaces (Static): [konverter-mata/uang](https://huggingface.co/spaces/konverter-mata/uang).
-
